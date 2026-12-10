@@ -63,6 +63,7 @@ int main() { // The function where execution of our C++ program begins.
 
         if (e.type == Expose) { // Check whether this event asks us to redraw window contents.
 
+            /*
             XDrawLine( // Request that a line be drawn.
                 dpy,   // Use this display connection.
                 w,     // Draw inside this window.
@@ -70,6 +71,17 @@ int main() { // The function where execution of our C++ program begins.
                 100, 100, // Starting point: x = 100, y = 100.
                 300, 200  // Ending point: x = 300, y = 200.
             ); // Finish the drawing request.
+            */
+
+            XDrawArc(
+                dpy, // This display
+                w, // this window
+                gc, // Drawing settings
+                100, 100, // Upper corner of bounding box
+                100,    // Lengtj
+                100,    // Width
+                0,      // Start angle
+                360*64);   // End angle
 
             XFlush(dpy); // Send the drawing request to the X server now.
 
