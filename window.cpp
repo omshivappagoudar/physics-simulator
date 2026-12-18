@@ -1,6 +1,8 @@
 #include <X11/Xlib.h> // Declares the Xlib types and functions used to create windows and draw.
 #include <iostream>  // Gives us std::cerr for printing error messages.
-#include "ball.cpp" // has ball in it
+#include "ball.h" // has ball in it
+#include <chrono> // Provides clocks and time duration
+#include <thread> // pause between frames
 
 int main() { // The function where execution of our C++ program begins.
 
@@ -58,62 +60,60 @@ int main() { // The function where execution of our C++ program begins.
 
     // PROCESS EVENTS UNTIL THE USER CLOSES THE WINDOW
 
-    bool running = true; // A Boolean variable that controls whether our event loop continues.
+    bool running = true; // Keep running until the user requests that we close.
 
-    while (running) { // Repeat this block while running is true.
+    auto previous_time = std::chrono::steady_clock::now(); // Record the current time.
 
-        XEvent e{}; // Create an event variable; {} initializes its storage to zero.
-        XNextEvent(dpy, &e); // Get the next event and write it into e; wait if there are no events.
+    while (running) { // Repeat to handle events, update movement, and draw.
 
-        if (e.type == Expose) { // Check whether this event asks us to redraw window contents.
+        // HANDLE EVENTS
 
-            /*
-            XDrawLine( // Request that a line be drawn.
-                dpy,   // Use this display connection.
-                w,     // Draw inside this window.
-                gc,    // Use these drawing settings, including our black color.
-                100, 100, // Starting point: x = 100, y = 100.
-                300, 200  // Ending point: x = 300, y = 200.
-            ); // Finish the drawing request.
-            */
+        while (XPending(dpy) > 0) { // Only read events if some are already waiting.
+            XEvent e{}; // Create storage for the next event.
+            XNextEvent(dpy, &e); // Read a waiting event without pausing for a new one.
 
-            /*
-            XDrawArc(
-                dpy, // This display
-                w, // this window
-                gc, // Drawing settings
-                100, 100, // Upper corner of bounding box
-                100,    // Lengtj
-                100,    // Width
-                0,      // Start angle
-                360*64);   // End angle
-            */    
+            if (e.type == ClientMessage && // Check for a message from another client.
+                e.xclient.message_type == wmProtocols && // Check its protocol.
+                e.xclient.format == 32 && // Check its data format.
+                static_cast<Atom>(e.xclient.data.l[0]) == wmDelete) { // Check for a close request.
 
-            XDrawArc(
-                dpy, w, gc,                                      // Connection, window, drawing settings.
-                static_cast<int>(ball.get_x() - ball.get_radius()), // Left edge of the circle's bounding box.
-                static_cast<int>(ball.get_y() - ball.get_radius()), // Top edge of the bounding box.
-                static_cast<unsigned int>(2 * ball.get_radius()), // Bounding box width: diameter.
-                static_cast<unsigned int>(2 * ball.get_radius()), // Bounding box height: diameter.
-                0,                                              // Start angle.
-                360 * 64                                        // Full circle; Xlib uses 1/64-degree units.
-            );
+                running = false; // Request that the main loop stop.
+            }
+        }
 
-            XFlush(dpy); // Send the drawing request to the X server now.
+        if (!running) { // If the user requested a close...
+            break; // Leave the main loop before updating or drawing.
+        }
 
-        } // End the repaint-event handling.
+        // MEASURE ELAPSED TIME
 
-        if (e.type == ClientMessage && // First check that this is a message from another client, such as the window manager.
-            e.xclient.message_type == wmProtocols && // Check that the message concerns a window-manager protocol.
-            e.xclient.format == 32 && // Check that the message data uses the expected 32-bit format.
-            static_cast<Atom>(e.xclient.data.l[0]) == wmDelete) { // Interpret the first data item as an Atom and check whether it means "close."
+        auto current_time = std::chrono::steady_clock::now(); // Read the clock again.
+        std::chrono::duration<double> elapsed = current_time - previous_time; // Time difference, in seconds.
+        double dt = elapsed.count(); // Extract the number of seconds as a double.
+        previous_time = current_time; // Save this time for the next iteration.
 
-            running = false; // Stop repeating the event loop after this iteration.
+        // UPDATE THE BALL
 
-        } // End the close-request handling.
+        ball.update(dt); // Advance the position by velocity multiplied by elapsed seconds.
 
-    } // End the loop body; test running again before another iteration.
+        // DRAW THE NEW FRAME
 
+        XClearWindow(dpy, w); // Erase the old circle using the window's background color.
+
+        XDrawArc(
+            dpy, w, gc, // Connection, destination window, and drawing settings.
+            static_cast<int>(ball.get_x() - ball.get_radius()), // Bounding box's left edge.
+            static_cast<int>(ball.get_y() - ball.get_radius()), // Bounding box's top edge.
+            static_cast<unsigned int>(2 * ball.get_radius()), // Diameter horizontally.
+            static_cast<unsigned int>(2 * ball.get_radius()), // Diameter vertically.
+            0, // Start angle.
+            360 * 64 // Sweep through a complete circle.
+        );
+
+        XFlush(dpy); // Send the clear and drawing requests to the display system.
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(16)); // Pause briefly to limit CPU use.
+    }
     // CLEAN UP
 
     XFreeGC(dpy, gc); // Release the drawing settings we created.
