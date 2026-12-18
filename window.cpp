@@ -1,7 +1,11 @@
 #include <X11/Xlib.h> // Declares the Xlib types and functions used to create windows and draw.
 #include <iostream>  // Gives us std::cerr for printing error messages.
+#include "ball.cpp" // has ball in it
 
 int main() { // The function where execution of our C++ program begins.
+
+
+    Ball ball(100.0, 200.0, 50.0, 0.0, 30.0); // Centre (100,200), moving right at 50 pixels/s.
 
     // CONNECT TO THE DISPLAY SYSTEM
 
@@ -73,6 +77,7 @@ int main() { // The function where execution of our C++ program begins.
             ); // Finish the drawing request.
             */
 
+            /*
             XDrawArc(
                 dpy, // This display
                 w, // this window
@@ -82,6 +87,17 @@ int main() { // The function where execution of our C++ program begins.
                 100,    // Width
                 0,      // Start angle
                 360*64);   // End angle
+            */    
+
+            XDrawArc(
+                dpy, w, gc,                                      // Connection, window, drawing settings.
+                static_cast<int>(ball.get_x() - ball.get_radius()), // Left edge of the circle's bounding box.
+                static_cast<int>(ball.get_y() - ball.get_radius()), // Top edge of the bounding box.
+                static_cast<unsigned int>(2 * ball.get_radius()), // Bounding box width: diameter.
+                static_cast<unsigned int>(2 * ball.get_radius()), // Bounding box height: diameter.
+                0,                                              // Start angle.
+                360 * 64                                        // Full circle; Xlib uses 1/64-degree units.
+            );
 
             XFlush(dpy); // Send the drawing request to the X server now.
 
